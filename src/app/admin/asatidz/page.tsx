@@ -88,7 +88,7 @@ export default function AdminAsatidzPage() {
       // Ambil daftar santri untuk dropdown hubungkan wali
       const { data: santriData } = await supabase
         .from("santri")
-        .select("id, nama_lengkap, nama, nis, wali_id")
+        .select("id, nama_lengkap, nis, wali_id")
         .order("nama_lengkap", { ascending: true });
 
       if (santriData) {
