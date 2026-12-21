@@ -265,7 +265,7 @@ export default function AdminBerandaPage() {
         </section>
 
         <p className="pt-2 text-center text-[11px] text-slate-400">
-          Dilarang keras untuk menjual aplikasi ini.
+          "Sebaik-baik kalian adalah yang mempelajari Al-Qur'an dan mengajarkannya." HR. Bukhari
         </p>
       </main>
 
