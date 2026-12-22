@@ -195,7 +195,6 @@ export default function AdminSantriPage() {
     URL.revokeObjectURL(url);
   }
 
-  // Parse satu baris CSV dengan dukungan tanda kutip & pemisah koma/titik koma
   function parseCsvLine(line: string, delimiter: string): string[] {
     const result: string[] = [];
     let current = "";
@@ -221,7 +220,6 @@ export default function AdminSantriPage() {
     return result;
   }
 
-  // Baca file CSV yang diunggah admin
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -246,7 +244,6 @@ export default function AdminSantriPage() {
           return;
         }
 
-        // Deteksi pemisah otomatis (Excel Indonesia sering memakai ';')
         const headerLine = lines[0];
         const delimiter = headerLine.includes(";") ? ";" : ",";
 
@@ -277,7 +274,6 @@ export default function AdminSantriPage() {
     reader.readAsText(file, "UTF-8");
   }
 
-  // Simpan semua baris hasil import ke Supabase sekaligus
   async function handleSimpanKolektif() {
     if (bulkRows.length === 0) return;
     setBulkSaving(true);
@@ -382,7 +378,7 @@ export default function AdminSantriPage() {
             placeholder="Cari nama santri, NIS, atau halaqah..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-2xl bg-white py-3 pr-4 pl-10 text-sm text-slate-700 shadow-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+            className="w-full rounded-2xl bg-white py-3 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
           />
         </div>
 
@@ -502,7 +498,7 @@ export default function AdminSantriPage() {
                   value={namaBaru}
                   onChange={(e) => setNamaBaru(e.target.value)}
                   placeholder="Contoh: Aileen Nora Farzana"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -515,7 +511,7 @@ export default function AdminSantriPage() {
                   value={nisBaru}
                   onChange={(e) => setNisBaru(e.target.value)}
                   placeholder="Contoh: 20260002"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -526,7 +522,7 @@ export default function AdminSantriPage() {
                 <select
                   value={jkBaru}
                   onChange={(e) => setJkBaru(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 >
                   <option value="Laki-laki">Laki-laki</option>
                   <option value="Perempuan">Perempuan</option>
@@ -540,7 +536,7 @@ export default function AdminSantriPage() {
                 <select
                   value={halaqahBaru}
                   onChange={(e) => setHalaqahBaru(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 >
                   <option value="">-- Pilih Halaqah --</option>
                   {listHalaqah.map((h) => (
