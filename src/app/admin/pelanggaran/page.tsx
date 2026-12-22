@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   ArrowLeft,
@@ -30,8 +30,11 @@ interface PelanggaranItem {
   status: string;
 }
 
-export default function AdminPelanggaranPage() {
+function PelanggaranContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramSantriId = searchParams.get("santri_id");
+
   const [listSantri, setListSantri] = useState<SantriOption[]>([]);
   const [listData, setListData] = useState<PelanggaranItem[]>([]);
   const [santriId, setSantriId] = useState("");
@@ -58,7 +61,11 @@ export default function AdminPelanggaranPage() {
       .order("nama_lengkap", { ascending: true });
     if (sData) {
       setListSantri(sData as SantriOption[]);
-      if (!santriId && sData.length > 0) setSantriId(sData[0].id);
+      if (paramSantriId) {
+        setSantriId(paramSantriId);
+      } else if (!santriId && sData.length > 0) {
+        setSantriId(sData[0].id);
+      }
     }
 
     const { data: pData } = await supabase
@@ -70,7 +77,7 @@ export default function AdminPelanggaranPage() {
 
   useEffect(() => {
     loadData();
-  }, [router]);
+  }, [router, paramSantriId]);
 
   function getNama(id: string) {
     return listSantri.find((s) => s.id === id)?.nama_lengkap || "Santri";
@@ -108,11 +115,15 @@ export default function AdminPelanggaranPage() {
     await loadData();
   }
 
+  const dataTampil = paramSantriId
+    ? listData.filter((item) => item.santri_id === paramSantriId)
+    : listData;
+
   return (
     <div className="min-h-screen bg-[#f4f7f6] pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-[#15803d] px-4 py-3 text-white shadow-sm">
         <Link
-          href="/admin"
+          href={paramSantriId ? "/admin/santri" : "/admin"}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -121,7 +132,11 @@ export default function AdminPelanggaranPage() {
           <h1 className="text-base font-bold leading-tight">
             Catatan Pelanggaran
           </h1>
-          <p className="text-xs text-green-100">Privat • Khusus Orang Tua</p>
+          <p className="text-xs text-green-100">
+            {paramSantriId
+              ? `${getNama(paramSantriId)} • Privat`
+              : "Privat • Semua Santri"}
+          </p>
         </div>
       </header>
 
@@ -236,36 +251,42 @@ export default function AdminPelanggaranPage() {
         </form>
 
         <div className="space-y-2.5">
-          {listData.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-start justify-between rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"
-            >
-              <div className="space-y-1">
-                <p className="text-sm font-bold text-slate-800">
-                  {getNama(item.santri_id)}
-                </p>
-                <span className="inline-block rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
-                  {item.jenis_pelanggaran} • {item.status}
-                </span>
-                <p className="text-[11px] text-slate-400">{item.tanggal}</p>
-                {item.kronologi && (
-                  <p className="text-xs text-slate-600">{item.kronologi}</p>
-                )}
-                {item.tindak_lanjut && (
-                  <p className="text-xs text-emerald-700">
-                    <strong>Tindak lanjut:</strong> {item.tindak_lanjut}
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={() => handleHapus(item.id)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+          {dataTampil.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">
+              Belum ada catatan pelanggaran.
+            </p>
+          ) : (
+            dataTampil.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-start justify-between rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"
               >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-slate-800">
+                    {getNama(item.santri_id)}
+                  </p>
+                  <span className="inline-block rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
+                    {item.jenis_pelanggaran} • {item.status}
+                  </span>
+                  <p className="text-[11px] text-slate-400">{item.tanggal}</p>
+                  {item.kronologi && (
+                    <p className="text-xs text-slate-600">{item.kronologi}</p>
+                  )}
+                  {item.tindak_lanjut && (
+                    <p className="text-xs text-emerald-700">
+                      <strong>Tindak lanjut:</strong> {item.tindak_lanjut}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={() => handleHapus(item.id)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </main>
 
@@ -294,5 +315,19 @@ export default function AdminPelanggaranPage() {
         </div>
       </nav>
     </div>
+  );
+}
+
+export default function AdminPelanggaranPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f4f7f6] text-sm text-slate-500">
+          Memuat halaman pelanggaran...
+        </div>
+      }
+    >
+      <PelanggaranContent />
+    </Suspense>
   );
 }
