@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   ArrowLeft,
@@ -22,8 +22,11 @@ interface SantriOption {
   halaqah: string | null;
 }
 
-export default function AdminPiagamPage() {
+function PiagamContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramSantriId = searchParams.get("santri_id");
+
   const [listSantri, setListSantri] = useState<SantriOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [namaLembaga, setNamaLembaga] = useState("Lembaga Pendidikan Al-Quran");
@@ -64,7 +67,11 @@ export default function AdminPiagamPage() {
 
       if (santriData && santriData.length > 0) {
         setListSantri(santriData as SantriOption[]);
-        setSelectedId(santriData[0].id);
+        if (paramSantriId) {
+          setSelectedId(paramSantriId);
+        } else {
+          setSelectedId(santriData[0].id);
+        }
       }
 
       const { data: lembaga } = await supabase
@@ -80,7 +87,7 @@ export default function AdminPiagamPage() {
     }
 
     loadData();
-  }, [router]);
+  }, [router, paramSantriId]);
 
   const santriTerpilih = listSantri.find((s) => s.id === selectedId);
 
@@ -94,7 +101,7 @@ export default function AdminPiagamPage() {
       <header className="sticky top-0 z-20 flex items-center justify-between bg-[#15803d] px-4 py-3 text-white shadow-sm print:hidden">
         <div className="flex items-center gap-3">
           <Link
-            href="/admin"
+            href="/admin/santri"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -333,5 +340,19 @@ export default function AdminPiagamPage() {
         </div>
       </nav>
     </div>
+  );
+}
+
+export default function AdminPiagamPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f4f7f6] text-sm text-slate-500">
+          Memuat halaman piagam...
+        </div>
+      }
+    >
+      <PiagamContent />
+    </Suspense>
   );
 }
