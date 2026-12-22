@@ -8,6 +8,7 @@ import {
   Calendar,
   ClipboardList,
   FileEdit,
+  FileSpreadsheet,
   History,
   Home,
   LayoutGrid,
@@ -266,6 +267,18 @@ export default function AdminDashboardPage() {
               </span>
             </Link>
           </div>
+
+          <Link
+            href="/admin/ekspor"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100 transition hover:bg-emerald-50/40"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
+            <span className="text-xs font-bold text-slate-700">
+              Ekspor Rekap ke Excel (.CSV)
+            </span>
+          </Link>
         </section>
       </main>
 
