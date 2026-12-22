@@ -50,21 +50,21 @@ export default function AdminEksporPage() {
   const [pesan, setPesan] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // State Filter
+  // State Filter (diinisialisasi kosong agar aman saat build Next.js 16)
   const [filterMode, setFilterMode] = useState<FilterMode>("bulan");
-  const [bulanPilihan, setBulanPilihan] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  });
-  const [tglMulai, setTglMulai] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  });
-  const [tglSelesai, setTglSelesai] = useState(() => {
-    return new Date().toISOString().split("T")[0];
-  });
+  const [bulanPilihan, setBulanPilihan] = useState("");
+  const [tglMulai, setTglMulai] = useState("");
+  const [tglSelesai, setTglSelesai] = useState("");
 
   useEffect(() => {
+    // Isi tanggal/bulan default di sisi client (di dalam useEffect)
+    const now = new Date();
+    const tahun = now.getFullYear();
+    const bulan = String(now.getMonth() + 1).padStart(2, "0");
+    setBulanPilihan(`${tahun}-${bulan}`);
+    setTglMulai(`${tahun}-${bulan}-01`);
+    setTglSelesai(now.toISOString().split("T")[0]);
+
     async function checkAuthAndLoadSantri() {
       setLoading(true);
       try {
@@ -140,7 +140,11 @@ export default function AdminEksporPage() {
     };
   }
 
-  function dalamRentang(tanggalStr: string | null | undefined, mulai: string | null, selesai: string | null) {
+  function dalamRentang(
+    tanggalStr: string | null | undefined,
+    mulai: string | null,
+    selesai: string | null
+  ) {
     if (!mulai && !selesai) return true;
     if (!tanggalStr) return false;
     const tgl = tanggalStr.split("T")[0];
@@ -360,7 +364,9 @@ export default function AdminEksporPage() {
       const filtered = (data || []).filter((ev) => {
         if (filterMode === "bulan" && bulanPilihan) {
           const [tahunStr, bulanStr] = bulanPilihan.split("-");
-          const namaBulan = (NAMA_BULAN_ID[Number(bulanStr) - 1] || "").toLowerCase();
+          const namaBulan = (
+            NAMA_BULAN_ID[Number(bulanStr) - 1] || ""
+          ).toLowerCase();
           const teksBulan = (ev.bulan || "").toLowerCase();
           const cocokTeks =
             teksBulan.includes(namaBulan) && teksBulan.includes(tahunStr);
