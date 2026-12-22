@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   ArrowLeft,
@@ -39,8 +39,11 @@ interface EvaluasiItem {
   alasan_tidak_capai: string | null;
 }
 
-export default function AdminLaporanPage() {
+function LaporanContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramSantriId = searchParams.get("santri_id");
+
   const [tab, setTab] = useState<"tasmi" | "evaluasi">("tasmi");
   const [listSantri, setListSantri] = useState<SantriOption[]>([]);
   const [listTasmi, setListTasmi] = useState<TasmiItem[]>([]);
@@ -82,8 +85,13 @@ export default function AdminLaporanPage() {
 
       if (sData) {
         setListSantri(sData as SantriOption[]);
-        if (!tSantriId && sData.length > 0) setTSantriId(sData[0].id);
-        if (!eSantriId && sData.length > 0) setESantriId(sData[0].id);
+        if (paramSantriId) {
+          setTSantriId(paramSantriId);
+          setESantriId(paramSantriId);
+        } else if (sData.length > 0) {
+          if (!tSantriId) setTSantriId(sData[0].id);
+          if (!eSantriId) setESantriId(sData[0].id);
+        }
       }
 
       const { data: tasmiData } = await supabase
@@ -104,7 +112,7 @@ export default function AdminLaporanPage() {
 
   useEffect(() => {
     loadData();
-  }, [router]);
+  }, [router, paramSantriId]);
 
   function getNamaSantri(id: string) {
     return listSantri.find((s) => s.id === id)?.nama_lengkap || "Santri";
@@ -175,11 +183,19 @@ export default function AdminLaporanPage() {
     await loadData();
   }
 
+  const tasmiTampil = paramSantriId
+    ? listTasmi.filter((t) => t.santri_id === paramSantriId)
+    : listTasmi;
+
+  const evaluasiTampil = paramSantriId
+    ? listEvaluasi.filter((ev) => ev.santri_id === paramSantriId)
+    : listEvaluasi;
+
   return (
     <div className="min-h-screen bg-[#f4f7f6] pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-[#15803d] px-4 py-3 text-white shadow-sm">
         <Link
-          href="/admin"
+          href={paramSantriId ? "/admin/santri" : "/admin"}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -189,13 +205,14 @@ export default function AdminLaporanPage() {
             Tasmi&apos; &amp; Evaluasi
           </h1>
           <p className="text-xs text-green-100">
-            Rekam Jejak Hafalan &amp; Bulanan
+            {paramSantriId
+              ? getNamaSantri(paramSantriId)
+              : "Rekam Jejak Semua Santri"}
           </p>
         </div>
       </header>
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-5">
-        {/* Pilihan Tab */}
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-100">
           <button
             onClick={() => {
@@ -336,12 +353,12 @@ export default function AdminLaporanPage() {
                 <p className="py-4 text-center text-xs text-slate-400">
                   Memuat...
                 </p>
-              ) : listTasmi.length === 0 ? (
+              ) : tasmiTampil.length === 0 ? (
                 <p className="py-4 text-center text-xs text-slate-400">
                   Belum ada catatan tasmi&apos;.
                 </p>
               ) : (
-                listTasmi.map((t) => (
+                tasmiTampil.map((t) => (
                   <div
                     key={t.id}
                     className="flex items-start justify-between rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"
@@ -453,12 +470,12 @@ export default function AdminLaporanPage() {
                 <p className="py-4 text-center text-xs text-slate-400">
                   Memuat...
                 </p>
-              ) : listEvaluasi.length === 0 ? (
+              ) : evaluasiTampil.length === 0 ? (
                 <p className="py-4 text-center text-xs text-slate-400">
                   Belum ada evaluasi bulanan.
                 </p>
               ) : (
-                listEvaluasi.map((ev) => (
+                evaluasiTampil.map((ev) => (
                   <div
                     key={ev.id}
                     className="flex items-start justify-between rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-100"
@@ -520,5 +537,19 @@ export default function AdminLaporanPage() {
         </div>
       </nav>
     </div>
+  );
+}
+
+export default function AdminLaporanPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f4f7f6] text-sm text-slate-500">
+          Memuat halaman laporan...
+        </div>
+      }
+    >
+      <LaporanContent />
+    </Suspense>
   );
 }
