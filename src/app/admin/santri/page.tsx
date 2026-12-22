@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   Award,
   ClipboardList,
+  Download,
   FileEdit,
+  FileSpreadsheet,
   History,
   Home,
   LayoutGrid,
@@ -17,6 +19,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  Upload,
   User,
   Users,
   X,
@@ -36,6 +39,13 @@ interface HalaqahOption {
   nama_halaqah: string;
 }
 
+interface SantriImportRow {
+  nama_lengkap: string;
+  nis: string | null;
+  jenis_kelamin: string | null;
+  halaqah: string | null;
+}
+
 export default function AdminSantriPage() {
   const router = useRouter();
   const [namaAdmin, setNamaAdmin] = useState("Admin Pusat");
@@ -44,7 +54,7 @@ export default function AdminSantriPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // State Modal Tambah Santri
+  // State Modal Tambah Santri Satu per Satu
   const [showModal, setShowModal] = useState(false);
   const [namaBaru, setNamaBaru] = useState("");
   const [nisBaru, setNisBaru] = useState("");
@@ -53,6 +63,13 @@ export default function AdminSantriPage() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [pesan, setPesan] = useState("");
+
+  // State Modal Import Kolektif
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkRows, setBulkRows] = useState<SantriImportRow[]>([]);
+  const [bulkFileName, setBulkFileName] = useState("");
+  const [bulkError, setBulkError] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
 
   async function loadData() {
     setLoading(true);
@@ -111,6 +128,13 @@ export default function AdminSantriPage() {
     setShowModal(true);
   }
 
+  function openBulkModal() {
+    setBulkRows([]);
+    setBulkFileName("");
+    setBulkError("");
+    setShowBulkModal(true);
+  }
+
   async function handleTambahSantri(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -140,6 +164,142 @@ export default function AdminSantriPage() {
       setErrorMsg("Terjadi kesalahan saat menyimpan data.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Unduh file template CSV untuk Excel
+  function handleUnduhTemplate() {
+    const contohHalaqah = listHalaqah[0]?.nama_halaqah || "Halaqah A";
+    const headers = ["nama_lengkap", "nis", "jenis_kelamin", "halaqah"];
+    const contohRows = [
+      ["Ahmad Fauzi", "20260010", "Laki-laki", contohHalaqah],
+      ["Siti Aisyah", "20260011", "Perempuan", contohHalaqah],
+    ];
+
+    const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const csvContent = [
+      headers.map(escapeCell).join(","),
+      ...contohRows.map((r) => r.map(escapeCell).join(",")),
+    ].join("\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "Template_Import_Santri.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  // Parse satu baris CSV dengan dukungan tanda kutip & pemisah koma/titik koma
+  function parseCsvLine(line: string, delimiter: string): string[] {
+    const result: string[] = [];
+    let current = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === delimiter && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  // Baca file CSV yang diunggah admin
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setBulkError("");
+    setBulkRows([]);
+    setBulkFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const rawText = String(event.target?.result || "").replace(/^\uFEFF/, "");
+        const lines = rawText
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+
+        if (lines.length < 2) {
+          setBulkError(
+            "File CSV kosong atau hanya berisi judul kolom. Pastikan minimal ada 1 baris data santri."
+          );
+          return;
+        }
+
+        // Deteksi pemisah otomatis (Excel Indonesia sering memakai ';')
+        const headerLine = lines[0];
+        const delimiter = headerLine.includes(";") ? ";" : ",";
+
+        const parsed: SantriImportRow[] = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i], delimiter);
+          const nama = (cols[0] || "").trim();
+          if (!nama) continue;
+
+          parsed.push({
+            nama_lengkap: nama,
+            nis: cols[1]?.trim() || null,
+            jenis_kelamin: cols[2]?.trim() || "Laki-laki",
+            halaqah: cols[3]?.trim() || null,
+          });
+        }
+
+        if (parsed.length === 0) {
+          setBulkError("Tidak ada baris data santri yang valid ditemukan.");
+          return;
+        }
+
+        setBulkRows(parsed);
+      } catch {
+        setBulkError("Gagal membaca file CSV. Pastikan format file benar.");
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  // Simpan semua baris hasil import ke Supabase sekaligus
+  async function handleSimpanKolektif() {
+    if (bulkRows.length === 0) return;
+    setBulkSaving(true);
+    setBulkError("");
+    setPesan("");
+
+    try {
+      const { error } = await supabase.from("santri").insert(bulkRows);
+      if (error) {
+        setBulkError("Gagal mengimpor data: " + error.message);
+        setBulkSaving(false);
+        return;
+      }
+
+      setPesan(`Berhasil menambahkan ${bulkRows.length} santri secara kolektif!`);
+      setShowBulkModal(false);
+      setBulkRows([]);
+      await loadData();
+    } catch {
+      setBulkError("Terjadi kesalahan saat menyimpan data kolektif.");
+    } finally {
+      setBulkSaving(false);
     }
   }
 
@@ -189,13 +349,24 @@ export default function AdminSantriPage() {
       </header>
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-5">
-        <button
-          onClick={openTambahModal}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#15803d] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
-        >
-          <Plus className="h-5 w-5" />
-          Tambah Santri Baru
-        </button>
+        {/* Dua Tombol Berdampingan: Tambah Satu per Satu & Kolektif */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            onClick={openTambahModal}
+            className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#15803d] px-3 py-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#166534]"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Tambah Santri Baru
+          </button>
+
+          <button
+            onClick={openBulkModal}
+            className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-600 bg-white px-3 py-3.5 text-xs font-bold text-[#15803d] shadow-sm transition hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            Tambah Kolektif
+          </button>
+        </div>
 
         {pesan && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
@@ -298,7 +469,7 @@ export default function AdminSantriPage() {
         </div>
       </main>
 
-      {/* Modal Tambah Santri */}
+      {/* Modal Tambah Santri Satu per Satu */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
@@ -388,6 +559,118 @@ export default function AdminSantriPage() {
                 {saving ? "Menyimpan..." : "Simpan Data Santri"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tambah Santri Kolektif (Upload CSV Template) */}
+      {showBulkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                <h2 className="text-base font-bold text-slate-800">
+                  Tambah Santri Kolektif
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowBulkModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* Langkah 1: Unduh Template */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
+                <p className="font-bold">1. Unduh Template CSV</p>
+                <p className="mt-0.5 text-[11px] text-emerald-800">
+                  Isi kolom{" "}
+                  <strong>nama_lengkap, nis, jenis_kelamin, halaqah</strong> di
+                  Excel/Google Sheets, lalu simpan sebagai{" "}
+                  <strong>.CSV</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleUnduhTemplate}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#15803d] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#166534]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Unduh Template CSV
+                </button>
+              </div>
+
+              {/* Langkah 2: Upload File */}
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center">
+                <p className="mb-2 text-xs font-bold text-slate-700">
+                  2. Upload File CSV yang Sudah Diisi
+                </p>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100">
+                  <Upload className="h-4 w-4 text-emerald-600" />
+                  <span>{bulkFileName || "Pilih File CSV"}</span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {bulkError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                  {bulkError}
+                </div>
+              )}
+
+              {/* Preview Data yang Akan Diimport */}
+              {bulkRows.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Preview Data ({bulkRows.length} santri siap disimpan):
+                  </p>
+                  <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="sticky top-0 bg-slate-100 text-slate-600">
+                        <tr>
+                          <th className="px-2.5 py-1.5">Nama</th>
+                          <th className="px-2.5 py-1.5">NIS</th>
+                          <th className="px-2.5 py-1.5">Halaqah</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {bulkRows.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="px-2.5 py-1.5 font-semibold text-slate-800">
+                              {row.nama_lengkap}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-slate-500">
+                              {row.nis || "-"}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-slate-500">
+                              {row.halaqah || "-"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={bulkSaving}
+                    onClick={handleSimpanKolektif}
+                    className="w-full rounded-xl bg-[#15803d] py-2.5 text-sm font-bold text-white transition hover:bg-[#166534] disabled:opacity-50"
+                  >
+                    {bulkSaving
+                      ? "Menyimpan Semua Santri..."
+                      : `Simpan ${bulkRows.length} Santri Sekaligus`}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
