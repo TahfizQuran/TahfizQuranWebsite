@@ -16,15 +16,16 @@ import {
   ArrowLeft,
   X,
   Trash2,
+  Pencil,
+  Calendar,
+  User,
 } from "lucide-react";
 
 interface Halaqah {
   id: string;
-  nama_halaqah?: string;
-  nama_kelas?: string;
-  nama?: string;
-  keterangan?: string;
-  [key: string]: unknown;
+  nama_halaqah: string;
+  nama_muhaffiz: string | null;
+  hari: string | null;
 }
 
 export default function AdminKelasPage() {
@@ -34,10 +35,15 @@ export default function AdminKelasPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // State Modal Tambah / Edit
   const [showModal, setShowModal] = useState(false);
-  const [namaBaru, setNamaBaru] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [namaHalaqah, setNamaHalaqah] = useState("");
+  const [namaMuhaffiz, setNamaMuhaffiz] = useState("");
+  const [hari, setHari] = useState("");
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [pesan, setPesan] = useState("");
 
   async function loadData() {
     setLoading(true);
@@ -59,13 +65,16 @@ export default function AdminKelasPage() {
 
       if (me?.nama_lengkap) setNamaAdmin(me.nama_lengkap);
 
-      const { data, error } = await supabase.from("halaqah").select("*");
+      const { data, error } = await supabase
+        .from("halaqah")
+        .select("id, nama_halaqah, nama_muhaffiz, hari")
+        .order("nama_halaqah", { ascending: true });
 
       if (!error && data) {
         setListKelas(data as Halaqah[]);
       }
     } catch (err) {
-      console.error("Gagal memuat data halaqah:", err);
+      console.error("Gagal memuat jadwal halaqah:", err);
     } finally {
       setLoading(false);
     }
@@ -75,45 +84,73 @@ export default function AdminKelasPage() {
     loadData();
   }, [router]);
 
-  function getNamaHalaqah(item: Halaqah) {
-    return (
-      item.nama_halaqah ||
-      item.nama_kelas ||
-      item.nama ||
-      "Kelompok Halaqah"
-    );
+  function openTambahModal() {
+    setEditId(null);
+    setNamaHalaqah("");
+    setNamaMuhaffiz("");
+    setHari("");
+    setErrorMsg("");
+    setShowModal(true);
   }
 
-  async function handleTambahKelas(e: React.FormEvent) {
+  function openEditModal(item: Halaqah) {
+    setEditId(item.id);
+    setNamaHalaqah(item.nama_halaqah || "");
+    setNamaMuhaffiz(item.nama_muhaffiz || "");
+    setHari(item.hari || "");
+    setErrorMsg("");
+    setShowModal(true);
+  }
+
+  async function handleSimpan(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setErrorMsg("");
+    setPesan("");
 
     try {
-      // Mencoba insert ke kolom nama_halaqah
-      const { error } = await supabase
-        .from("halaqah")
-        .insert([{ nama_halaqah: namaBaru.trim() }]);
+      const payload = {
+        nama_halaqah: namaHalaqah.trim(),
+        nama_muhaffiz: namaMuhaffiz.trim() || null,
+        hari: hari.trim() || null,
+      };
 
-      if (error) {
-        setErrorMsg("Gagal menambah kelas: " + error.message);
-        setSaving(false);
-        return;
+      if (editId) {
+        const { error } = await supabase
+          .from("halaqah")
+          .update(payload)
+          .eq("id", editId);
+
+        if (error) {
+          setErrorMsg("Gagal memperbarui jadwal: " + error.message);
+          setSaving(false);
+          return;
+        }
+        setPesan("Jadwal halaqah berhasil diperbarui!");
+      } else {
+        const { error } = await supabase.from("halaqah").insert([payload]);
+
+        if (error) {
+          setErrorMsg("Gagal menambah halaqah: " + error.message);
+          setSaving(false);
+          return;
+        }
+        setPesan("Kelompok halaqah baru berhasil ditambahkan!");
       }
 
-      setNamaBaru("");
       setShowModal(false);
       await loadData();
-    } catch (err) {
-      setErrorMsg("Terjadi kesalahan saat menambah kelas.");
+    } catch {
+      setErrorMsg("Terjadi kesalahan saat menyimpan data.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleHapusKelas(id: string) {
-    if (!confirm("Yakin ingin menghapus kelompok halaqah ini?")) return;
+  async function handleHapus(id: string, nama: string) {
+    if (!confirm(`Yakin ingin menghapus "${nama}"?`)) return;
     await supabase.from("halaqah").delete().eq("id", id);
+    setPesan(`"${nama}" berhasil dihapus.`);
     await loadData();
   }
 
@@ -122,9 +159,14 @@ export default function AdminKelasPage() {
     router.replace("/login");
   }
 
-  const filtered = listKelas.filter((item) =>
-    getNamaHalaqah(item).toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = listKelas.filter((item) => {
+    const q = search.toLowerCase();
+    return (
+      (item.nama_halaqah || "").toLowerCase().includes(q) ||
+      (item.nama_muhaffiz || "").toLowerCase().includes(q) ||
+      (item.hari || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#f4f7f6] pb-24">
@@ -138,7 +180,9 @@ export default function AdminKelasPage() {
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="text-base font-bold leading-tight">Panel Asatidz</h1>
+            <h1 className="text-base font-bold leading-tight">
+              Jadwal Halaqah
+            </h1>
             <p className="text-xs text-green-100">{namaAdmin}</p>
           </div>
         </div>
@@ -152,83 +196,104 @@ export default function AdminKelasPage() {
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-5">
         <button
-          onClick={() => {
-            setErrorMsg("");
-            setShowModal(true);
-          }}
+          onClick={openTambahModal}
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0f766e] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0d9488]"
         >
           <Plus className="h-5 w-5" />
-          Tambah Kelas Baru
+          Tambah Kelas / Jadwal Halaqah
         </button>
+
+        {pesan && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            {pesan}
+          </div>
+        )}
 
         {/* Kolom Pencarian */}
         <div className="relative">
           <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari Kelas / Halaqah..."
+            placeholder="Cari nama halaqah, ustadz, atau hari..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-2xl bg-white py-3 pr-4 pl-10 text-sm text-slate-700 shadow-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-teal-500 focus:outline-none"
           />
         </div>
 
-        {/* Daftar Kelas */}
+        {/* Daftar Halaqah & Jadwal */}
         <div className="space-y-3">
           {loading ? (
             <p className="py-8 text-center text-sm text-slate-400">
-              Memuat data kelas...
+              Memuat jadwal halaqah...
             </p>
           ) : filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
-              Belum ada kelompok halaqah.
-            </p>
+            <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-100">
+              <LayoutGrid className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+              <p className="text-sm text-slate-500">
+                Belum ada jadwal halaqah.
+              </p>
+            </div>
           ) : (
             filtered.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100"
+                className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100"
               >
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600">
-                    <LayoutGrid className="h-5 w-5" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-600">
+                      <LayoutGrid className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-800">
+                        {item.nama_halaqah}
+                      </h3>
+                      <div className="mt-1.5 space-y-1 text-xs text-slate-500">
+                        <p className="flex items-center gap-1.5">
+                          <User className="h-3.5 w-3.5 text-slate-400" />
+                          <span>
+                            {item.nama_muhaffiz || "Muhaffiz belum diatur"}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                          <span>{item.hari || "Jadwal belum diatur"}</span>
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">
-                      {getNamaHalaqah(item)}
-                    </h3>
-                    {item.keterangan && (
-                      <p className="text-xs text-slate-500">
-                        {item.keterangan}
-                      </p>
-                    )}
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      onClick={() => openEditModal(item)}
+                      title="Edit jadwal"
+                      className="rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleHapus(item.id, item.nama_halaqah)}
+                      title="Hapus kelas"
+                      className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
-                <button
-                  onClick={() => handleHapusKelas(item.id)}
-                  title="Hapus kelas"
-                  className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
               </div>
             ))
           )}
         </div>
-
-        <p className="pt-2 text-center text-[11px] text-slate-400">
-          Dilarang keras untuk menjual aplikasi ini.
-        </p>
       </main>
 
-      {/* Modal Tambah Kelas */}
+      {/* Modal Tambah / Edit Jadwal Halaqah */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-800">
-                Tambah Kelompok Halaqah
+                {editId ? "Edit Jadwal Halaqah" : "Tambah Halaqah Baru"}
               </h2>
               <button
                 onClick={() => setShowModal(false)}
@@ -244,7 +309,7 @@ export default function AdminKelasPage() {
               </div>
             )}
 
-            <form onSubmit={handleTambahKelas} className="space-y-3">
+            <form onSubmit={handleSimpan} className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Nama Kelas / Halaqah
@@ -252,9 +317,35 @@ export default function AdminKelasPage() {
                 <input
                   type="text"
                   required
-                  value={namaBaru}
-                  onChange={(e) => setNamaBaru(e.target.value)}
-                  placeholder="Contoh: Abu Bakar"
+                  value={namaHalaqah}
+                  onChange={(e) => setNamaHalaqah(e.target.value)}
+                  placeholder="Contoh: Halaqah A"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Nama Muhaffiz / Ustadz
+                </label>
+                <input
+                  type="text"
+                  value={namaMuhaffiz}
+                  onChange={(e) => setNamaMuhaffiz(e.target.value)}
+                  placeholder="Contoh: Ustadz Taufik"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Hari &amp; Jam Pertemuan
+                </label>
+                <input
+                  type="text"
+                  value={hari}
+                  onChange={(e) => setHari(e.target.value)}
+                  placeholder="Contoh: Senin - Jumat, 16.00 WITA"
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
                 />
               </div>
@@ -264,7 +355,11 @@ export default function AdminKelasPage() {
                 disabled={saving}
                 className="mt-2 w-full rounded-xl bg-[#0f766e] py-2.5 text-sm font-bold text-white transition hover:bg-[#0d9488] disabled:opacity-50"
               >
-                {saving ? "Menyimpan..." : "Simpan Kelas"}
+                {saving
+                  ? "Menyimpan..."
+                  : editId
+                  ? "Simpan Perubahan"
+                  : "Simpan Halaqah"}
               </button>
             </form>
           </div>
