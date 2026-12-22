@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
+  Calendar,
   ClipboardList,
   FileEdit,
   History,
@@ -21,12 +22,23 @@ import {
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [namaAdmin, setNamaAdmin] = useState("Admin Pusat");
+  const [tanggalHariIni, setTanggalHariIni] = useState("");
   const [totalSantri, setTotalSantri] = useState(0);
   const [totalSetoran, setTotalSetoran] = useState(0);
   const [totalHalaqah, setTotalHalaqah] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const now = new Date();
+    setTanggalHariIni(
+      now.toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    );
+
     async function loadDashboard() {
       setLoading(true);
       try {
@@ -94,25 +106,33 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-md space-y-5 px-4 pt-5">
-        {/* Ringkasan Statistik */}
+        {/* Kartu Sapaan Ahlan wa Sahlan + Tanggal + Ringkasan Statistik */}
         <section className="rounded-2xl bg-gradient-to-br from-[#166534] via-[#15803d] to-[#22c55e] p-5 text-white shadow-md">
-          <p className="text-[11px] font-semibold tracking-wider text-green-100">
-            RINGKASAN DATA
+          <p className="text-xs font-medium text-green-100">
+            Ahlan wa Sahlan,
           </p>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/15 px-2 py-3">
+          <h2 className="mt-0.5 text-xl font-extrabold leading-snug">
+            {namaAdmin}
+          </h2>
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-green-100">
+            <Calendar className="h-3.5 w-3.5" />
+            <span>{tanggalHariIni}</span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/20 pt-4 text-center">
+            <div className="rounded-xl bg-white/15 px-2 py-2.5">
               <p className="text-xl font-extrabold">
                 {loading ? "-" : totalSantri}
               </p>
               <p className="mt-0.5 text-[10px] text-green-100">Santri</p>
             </div>
-            <div className="rounded-xl bg-white/15 px-2 py-3">
+            <div className="rounded-xl bg-white/15 px-2 py-2.5">
               <p className="text-xl font-extrabold">
                 {loading ? "-" : totalSetoran}
               </p>
               <p className="mt-0.5 text-[10px] text-green-100">Setoran</p>
             </div>
-            <div className="rounded-xl bg-white/15 px-2 py-3">
+            <div className="rounded-xl bg-white/15 px-2 py-2.5">
               <p className="text-xl font-extrabold">
                 {loading ? "-" : totalHalaqah}
               </p>
