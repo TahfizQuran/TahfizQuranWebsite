@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import {
   ArrowLeft,
   Award,
+  ClipboardList,
   FileEdit,
   History,
   Home,
@@ -14,6 +15,7 @@ import {
   LogOut,
   Plus,
   Search,
+  ShieldAlert,
   Trash2,
   User,
   Users,
@@ -243,6 +245,15 @@ export default function AdminSantriPage() {
                         {santri.nis ? `NIS: ${santri.nis}` : "NIS: -"}
                         {santri.halaqah ? ` • ${santri.halaqah}` : ""}
                       </p>
+                      <span
+                        className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          santri.wali_id
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {santri.wali_id ? "Wali Terhubung" : "Belum Ada Wali"}
+                      </span>
                     </div>
                   </div>
 
@@ -255,24 +266,30 @@ export default function AdminSantriPage() {
                   </button>
                 </div>
 
-                {/* Tombol Sertifikat / Piagam PDF */}
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                      santri.wali_id
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {santri.wali_id ? "Wali Terhubung" : "Belum Ada Wali"}
-                  </span>
-
+                {/* 3 Tombol Pintasan Cepat per Santri */}
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
                   <Link
                     href={`/admin/piagam?santri_id=${santri.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2 py-2 text-[11px] font-bold text-amber-700 transition hover:bg-amber-100"
                   >
-                    <Award className="h-3.5 w-3.5" />
+                    <Award className="h-3.5 w-3.5 shrink-0" />
                     Sertifikat
+                  </Link>
+
+                  <Link
+                    href={`/admin/laporan?santri_id=${santri.id}`}
+                    className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+                    Tasmi&apos;/Eval
+                  </Link>
+
+                  <Link
+                    href={`/admin/pelanggaran?santri_id=${santri.id}`}
+                    className="flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                    Privat
                   </Link>
                 </div>
               </div>
