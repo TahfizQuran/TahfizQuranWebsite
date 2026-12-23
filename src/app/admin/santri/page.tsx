@@ -31,6 +31,7 @@ interface Santri {
   nis: string | null;
   halaqah: string | null;
   jenis_kelamin: string | null;
+  no_wa_ortu: string | null;
   wali_id: string | null;
 }
 
@@ -44,6 +45,7 @@ interface SantriImportRow {
   nis: string | null;
   jenis_kelamin: string | null;
   halaqah: string | null;
+  no_wa_ortu: string | null;
 }
 
 export default function AdminSantriPage() {
@@ -58,6 +60,7 @@ export default function AdminSantriPage() {
   const [showModal, setShowModal] = useState(false);
   const [namaBaru, setNamaBaru] = useState("");
   const [nisBaru, setNisBaru] = useState("");
+  const [waBaru, setWaBaru] = useState("");
   const [halaqahBaru, setHalaqahBaru] = useState("");
   const [jkBaru, setJkBaru] = useState("Laki-laki");
   const [saving, setSaving] = useState(false);
@@ -93,7 +96,9 @@ export default function AdminSantriPage() {
 
       const { data: santriData, error } = await supabase
         .from("santri")
-        .select("id, nama_lengkap, nis, halaqah, jenis_kelamin, wali_id")
+        .select(
+          "id, nama_lengkap, nis, halaqah, jenis_kelamin, no_wa_ortu, wali_id"
+        )
         .order("nama_lengkap", { ascending: true });
 
       if (!error && santriData) {
@@ -122,6 +127,7 @@ export default function AdminSantriPage() {
   function openTambahModal() {
     setNamaBaru("");
     setNisBaru("");
+    setWaBaru("");
     setHalaqahBaru(listHalaqah[0]?.nama_halaqah || "");
     setJkBaru("Laki-laki");
     setErrorMsg("");
@@ -146,8 +152,9 @@ export default function AdminSantriPage() {
         {
           nama_lengkap: namaBaru.trim(),
           nis: nisBaru.trim() || null,
-          halaqah: halaqahBaru || null,
           jenis_kelamin: jkBaru || null,
+          halaqah: halaqahBaru || null,
+          no_wa_ortu: waBaru.trim(),
         },
       ]);
 
@@ -170,10 +177,16 @@ export default function AdminSantriPage() {
   // Unduh file template CSV untuk Excel
   function handleUnduhTemplate() {
     const contohHalaqah = listHalaqah[0]?.nama_halaqah || "Halaqah A";
-    const headers = ["nama_lengkap", "nis", "jenis_kelamin", "halaqah"];
+    const headers = [
+      "nama_lengkap",
+      "nis",
+      "jenis_kelamin",
+      "halaqah",
+      "no_wa_ortu",
+    ];
     const contohRows = [
-      ["Ahmad Fauzi", "20260010", "Laki-laki", contohHalaqah],
-      ["Siti Aisyah", "20260011", "Perempuan", contohHalaqah],
+      ["Ahmad Fauzi", "20260010", "Laki-laki", contohHalaqah, "081234567890"],
+      ["Siti Aisyah", "20260011", "Perempuan", contohHalaqah, "081298765432"],
     ];
 
     const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
@@ -258,6 +271,7 @@ export default function AdminSantriPage() {
             nis: cols[1]?.trim() || null,
             jenis_kelamin: cols[2]?.trim() || "Laki-laki",
             halaqah: cols[3]?.trim() || null,
+            no_wa_ortu: cols[4]?.trim() || "-",
           });
         }
 
@@ -316,7 +330,8 @@ export default function AdminSantriPage() {
     return (
       (s.nama_lengkap || "").toLowerCase().includes(q) ||
       (s.nis || "").toLowerCase().includes(q) ||
-      (s.halaqah || "").toLowerCase().includes(q)
+      (s.halaqah || "").toLowerCase().includes(q) ||
+      (s.no_wa_ortu || "").toLowerCase().includes(q)
     );
   });
 
@@ -375,7 +390,7 @@ export default function AdminSantriPage() {
           <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari nama santri, NIS, atau halaqah..."
+            placeholder="Cari nama santri, NIS, WA, atau halaqah..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-2xl bg-white py-3 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm ring-1 ring-slate-200 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
@@ -412,6 +427,11 @@ export default function AdminSantriPage() {
                         {santri.nis ? `NIS: ${santri.nis}` : "NIS: -"}
                         {santri.halaqah ? ` • ${santri.halaqah}` : ""}
                       </p>
+                      {santri.no_wa_ortu && santri.no_wa_ortu !== "-" && (
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          WA Ortu: {santri.no_wa_ortu}
+                        </p>
+                      )}
                       <span
                         className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           santri.wali_id
@@ -517,6 +537,20 @@ export default function AdminSantriPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Nomor WA Orang Tua
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={waBaru}
+                  onChange={(e) => setWaBaru(e.target.value)}
+                  placeholder="Contoh: 081234567890"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Jenis Kelamin
                 </label>
                 <select
@@ -584,8 +618,10 @@ export default function AdminSantriPage() {
                 <p className="font-bold">1. Unduh Template CSV</p>
                 <p className="mt-0.5 text-[11px] text-emerald-800">
                   Isi kolom{" "}
-                  <strong>nama_lengkap, nis, jenis_kelamin, halaqah</strong> di
-                  Excel/Google Sheets, lalu simpan sebagai{" "}
+                  <strong>
+                    nama_lengkap, nis, jenis_kelamin, halaqah, no_wa_ortu
+                  </strong>{" "}
+                  di Excel/Google Sheets, lalu simpan sebagai{" "}
                   <strong>.CSV</strong>.
                 </p>
                 <button
@@ -632,8 +668,8 @@ export default function AdminSantriPage() {
                       <thead className="sticky top-0 bg-slate-100 text-slate-600">
                         <tr>
                           <th className="px-2.5 py-1.5">Nama</th>
-                          <th className="px-2.5 py-1.5">NIS</th>
                           <th className="px-2.5 py-1.5">Halaqah</th>
+                          <th className="px-2.5 py-1.5">WA Ortu</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -643,10 +679,10 @@ export default function AdminSantriPage() {
                               {row.nama_lengkap}
                             </td>
                             <td className="px-2.5 py-1.5 text-slate-500">
-                              {row.nis || "-"}
+                              {row.halaqah || "-"}
                             </td>
                             <td className="px-2.5 py-1.5 text-slate-500">
-                              {row.halaqah || "-"}
+                              {row.no_wa_ortu || "-"}
                             </td>
                           </tr>
                         ))}
